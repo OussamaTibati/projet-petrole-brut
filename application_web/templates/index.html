@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot Pétrole & Prédiction</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- On importe la bibliothèque Chart.js pour dessiner les graphiques -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Chatbot Pétrole & Prédiction</h1>
+        <div id="chat-window" class="chat-window">
+            <div class="message bot-message">
+                Bonjour ! Posez-moi une question sur les prix du pétrole ou demandez une prédiction.
+            </div>
+        </div>
+        <form id="chat-form" class="chat-form">
+            <input type="text" id="user-input" placeholder="Quel était le prix en 1998 ?">
+            <button type="submit">Envoyer</button>
+        </form>
+        <!-- On ajoute le bouton de prédiction -->
+        <div class="prediction-controls">
+            <button id="predict-button">Afficher la Prédiction à 90 jours</button>
+        </div>
+        <!-- On ajoute une zone pour le graphique -->
+        <div class="chart-container">
+            <canvas id="prediction-chart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const chatForm = document.getElementById('chat-form' );
+        const userInput = document.getElementById('user-input');
+        const chatWindow = document.getElementById('chat-window');
+        const predictButton = document.getElementById('predict-button');
+        const chartCanvas = document.getElementById('prediction-chart');
+        let predictionChart = null; // Variable pour stocker notre graphique
+
+        // --- Gestion du Chatbot ---
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const userMessage = userInput.value;
+            if (!userMessage) return;
+
+            addMessage(userMessage, 'user-message');
+            userInput.value = '';
+            
+            const loadingBubble = addMessage('...', 'bot-message loading');
+
+            try {
+                const response = await fetch('/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: userMessage })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Erreur réseau ou serveur');
+                }
+
+                const data = await response.json();
+                loadingBubble.remove();
+                addMessage(data.reponse, 'bot-message');
+
+            } catch (error) {
+                console.error('Erreur:', error);
+                loadingBubble.remove();
+                addMessage('Désolé, une erreur de communication est survenue.', 'bot-message');
+            }
+        });
+
+        // --- Gestion de la Prédiction ---
+        predictButton.addEventListener('click', async () => {
+            addMessage('Demande de prédiction...', 'user-message');
+            const loadingBubble = addMessage('Génération du graphique des prédictions...', 'bot-message loading');
+
+            try {
+                // On appelle notre API de prédiction sur le port 5001
+                const response = await fetch('http://localhost:5001/predict' );
+                
+                if (!response.ok) {
+                    throw new Error('Impossible de joindre l\'API de prédiction.');
+                }
+
+                const data = await response.json();
+                loadingBubble.remove();
+                addMessage('Voici le graphique des prédictions pour les 90 prochains jours.', 'bot-message');
+                
+                // On dessine le graphique
+                drawPredictionChart(data);
+
+            } catch (error) {
+                console.error('Erreur de prédiction:', error);
+                loadingBubble.remove();
+                addMessage('Désolé, impossible de générer la prédiction.', 'bot-message');
+            }
+        });
+
+        function addMessage(message, className) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message', className);
+            messageElement.textContent = message;
+            chatWindow.appendChild(messageElement);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+            return messageElement;
+        }
+
+        function drawPredictionChart(data) {
+            // Si un ancien graphique existe, on le détruit pour le remplacer
+            if (predictionChart) {
+                predictionChart.destroy();
+            }
+
+            const labels = data.map(item => item.ds); // Les dates pour l'axe X
+            const yhat = data.map(item => item.yhat); // La prédiction principale
+            const yhatLower = data.map(item => item.yhat_lower); // La borne basse
+            const yhatUpper = data.map(item => item.yhat_upper); // La borne haute
+
+            const ctx = chartCanvas.getContext('2d');
+            predictionChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Prédiction',
+                            data: yhat,
+                            borderColor: 'rgba(75, 192, 192, 1)',
+                            backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                            fill: false,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'Intervalle de Confiance',
+                            data: yhatUpper,
+                            fill: '+1', // Remplir jusqu'au dataset suivant (yhatLower)
+                            backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                            borderColor: 'transparent',
+                            pointRadius: 0,
+                        },
+                        {
+                            label: 'Intervalle de Confiance (bas)',
+                            data: yhatLower,
+                            fill: false,
+                            borderColor: 'transparent',
+                            pointRadius: 0,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Prédiction du Prix du Pétrole à 90 Jours'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Date'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Prix (USD)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

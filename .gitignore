@@ -1,0 +1,16 @@
+# Exclure les modèles lourds
+llm_models/
+*.gguf
+
+# Exclure les fichiers vectoriels
+preparation_rag/vector_store/
+*.sqlite3
+*.pkl
+*.bin
+
+# Fichiers système ou inutiles
+*.mp4
+*.avi
+*.mkv
+.vscode/
+__pycache__/
