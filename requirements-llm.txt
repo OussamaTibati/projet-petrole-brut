@@ -1,0 +1,4 @@
+# Optional local LLM runtime
+-r requirements.txt
+
+llama-cpp-python

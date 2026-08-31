@@ -1,0 +1,24 @@
+# Core data processing
+pandas
+numpy
+joblib
+
+# Data collection and configuration
+requests
+python-dotenv
+
+# Forecasting
+prophet
+matplotlib
+
+# Backend API
+Flask
+flask-cors
+waitress
+
+# RAG and embeddings
+chromadb
+sentence-transformers
+
+# Notebook support
+jupyter
